@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure;
@@ -17,6 +18,24 @@ namespace Soenneker.Blob.Delete;
 /// <inheritdoc cref="IBlobDeleteUtil"/>
 public sealed class BlobDeleteUtil : IBlobDeleteUtil
 {
+    private static readonly Action<ILogger, string, Exception?> _logDeleting =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Beginning deletion of Blob ({url})...", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logDeleted =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Finished deletion of Blob ({url})", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logDeletingContainer =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Beginning deletion of Blob container ({name})...", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logDeletedContainer =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Finished deletion of Blob container ({name})", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logDeletingDirectory =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Beginning deletion of Blob directory ({directory})...", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logDeletedDirectory =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Finished deletion of Blob directory ({directory})", new LogDefineOptions { SkipEnabledCheck = true });
+
     private readonly IBlobClientUtil _blobClientUtil;
     private readonly IBlobContainerUtil _blobContainerUtil;
     private readonly IBlobFetchUtil _blobFetchUtil;
@@ -33,7 +52,7 @@ public sealed class BlobDeleteUtil : IBlobDeleteUtil
     public async ValueTask<Response<bool>> Delete(string containerName, string relativeUrl, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Beginning deletion of Blob ({url})...", relativeUrl);
+            _logDeleting(_logger, relativeUrl, null);
 
         BlobClient blobClient = await _blobClientUtil.Get(containerName, relativeUrl, cancellationToken: cancellationToken).NoSync();
 
@@ -41,7 +60,7 @@ public sealed class BlobDeleteUtil : IBlobDeleteUtil
         // TODO: Handle this response
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Finished deletion of Blob ({url})", relativeUrl);
+            _logDeleted(_logger, relativeUrl, null);
 
         return response;
     }
@@ -49,13 +68,13 @@ public sealed class BlobDeleteUtil : IBlobDeleteUtil
     public async ValueTask<bool> DeleteContainer(string containerName, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Beginning deletion of Blob container ({name})...", containerName);
+            _logDeletingContainer(_logger, containerName, null);
 
         BlobContainerClient containerClient = await _blobContainerUtil.Get(containerName, cancellationToken: cancellationToken).NoSync();
         Response<bool> response = await containerClient.DeleteIfExistsAsync(cancellationToken: cancellationToken).NoSync();
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Finished deletion of Blob container ({name})", containerName);
+            _logDeletedContainer(_logger, containerName, null);
 
         return response;
     }
@@ -63,7 +82,7 @@ public sealed class BlobDeleteUtil : IBlobDeleteUtil
     public async ValueTask<bool> DeleteDirectory(string containerName, string directory, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Beginning deletion of Blob directory ({directory})...", directory);
+            _logDeletingDirectory(_logger, directory, null);
 
         List<BlobItem> blobs = await _blobFetchUtil.GetAllBlobItems(containerName, directory, cancellationToken).NoSync();
 
@@ -78,7 +97,7 @@ public sealed class BlobDeleteUtil : IBlobDeleteUtil
         }
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Finished deletion of Blob directory ({directory})", directory);
+            _logDeletedDirectory(_logger, directory, null);
 
         return allDeleted;
     }
